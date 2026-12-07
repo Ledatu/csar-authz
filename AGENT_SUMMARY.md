@@ -1,3 +1,16 @@
+## Bounded decision-request policy reads
+
+The service decision receiver creates one request-scoped evaluator for its existing
+five-second, 100-resource batch. It reuses the original RBAC evaluation and memoizes
+only successful subject/scope assignments, role closures and role permissions
+inside that request. Assignments use the existing single subject-wide store read,
+then exact scope lookups in memory, eliminating per-candidate SQL. It never caches decisions or shares policy facts between
+requests. Cancellation ends the evaluator's lifetime; the next request reads
+current policy, including revocations. Existing mTLS, caller/origin capabilities,
+namespace bindings and fail-closed handling are unchanged. A 100-resource mixed
+platform/tenant regression preserves complete results while reducing store reads
+from 400 to 3. Store interfaces, SQL and schema remain unchanged.
+
 ## Per-service list and role capabilities (U10, opt-in)
 
 The full receiver enforces enabled service policy on the existing role grant/
