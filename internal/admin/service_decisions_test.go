@@ -106,6 +106,30 @@ func TestServiceDecisionsAreCurrentAndNamespaceBound(t *testing.T) {
 	}
 }
 
+func TestServiceDecisionsOwnEvaluatorLifetime(t *testing.T) {
+	e, _, mux := decisionSetup(t)
+	factory := e.handler.servicePolicies.newRequest
+	var checkers []decisionEngine
+	e.handler.servicePolicies.newRequest = func(ctx context.Context) decisionEngine {
+		checker := factory(ctx)
+		checkers = append(checkers, checker)
+		return checker
+	}
+	for i := 0; i < 2; i++ {
+		w := decisionCall(mux, decisionIdentity("svc:reader"), decisionBody("request_bound"), nil)
+		if w.Code != http.StatusOK || !bytes.Contains(w.Body.Bytes(), []byte(`"allowed":true`)) {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		if len(checkers) != i+1 {
+			t.Fatal("decision request did not create its own evaluator")
+		}
+		result, err := checkers[i].CheckAccess(context.Background(), "owner", "tenant", "workspace:north-branch", "report", "read")
+		if result != nil || !errors.Is(err, context.Canceled) {
+			t.Fatal("completed HTTP request retained usable policy authority", result, err)
+		}
+	}
+}
+
 func TestServiceDecisionsRejectSubstitutionAndForgedIngress(t *testing.T) {
 	_, _, mux := decisionSetup(t)
 	for name, mutate := range map[string]func(*gatewayctx.Identity){

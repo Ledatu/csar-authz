@@ -23,6 +23,7 @@ type decisionEngine interface {
 
 type serviceDecisionHandler struct {
 	engine      decisionEngine
+	newRequest  func(context.Context) decisionEngine
 	policies    *authzconfig.ServicePolicyConfig
 	gatewayCN   string
 	roleCeiling []string
@@ -76,6 +77,7 @@ func (h *Handler) RegisterServiceDecisions(mux *http.ServeMux, cfg *config.Confi
 		}
 	}
 	d := &serviceDecisionHandler{engine: h.engine, policies: &policy, gatewayCN: cfg.Admin.AllowedClientCN, roleCeiling: slices.Clone(cfg.Admin.ServiceAssignableRoles)}
+	d.newRequest = func(ctx context.Context) decisionEngine { return h.engine.NewRequestEvaluator(ctx) }
 	h.servicePolicies = d
 	mux.HandleFunc("POST /svc/decisions/check", d.check)
 	return nil
@@ -109,9 +111,13 @@ func (d *serviceDecisionHandler) check(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	requestHandler := *d
+	if d.newRequest != nil {
+		requestHandler.engine = d.newRequest(ctx)
+	}
 	out := serviceDecisionResponse{Version: 1, Profile: in.Profile, Audience: in.Audience, Subject: in.Subject, Results: make([]resourceDecision, 0, len(in.Resources))}
 	for _, ref := range in.Resources {
-		result, err := d.evaluate(ctx, profile, in.Subject, ref)
+		result, err := requestHandler.evaluate(ctx, profile, in.Subject, ref)
 		if err != nil {
 			decisionError(w, 503, "authorization unavailable")
 			return
