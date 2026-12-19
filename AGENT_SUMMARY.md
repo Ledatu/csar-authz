@@ -28,8 +28,7 @@ operation roles with both the immutable startup and current global service-role
 ceiling, preserving protected-role checks and transactional audit. Enabled routes
 have five-second operation contexts and no-store responses. Startup policy, peer/
 listener and role ceiling changes require restart. Disabled/omitted policies keep
-legacy compatibility until consumer migration/U17. Buyers' fixed compatibility
-operation remains for U11 migration; no deployed policy or route is activated.
+legacy compatibility until consumer migration/U17.
 
 ## Generic service decision receiver (U03, source only)
 
@@ -44,7 +43,7 @@ authority; explicit background checks support a durable actor. Results are fully
 correlated permissions, not access grants. Engine uncertainty, expiry/cancellation
 and invalid candidates release no partial results. No decision cache is added.
 The handler owns its startup policy; reload rejects service-policy or enabled
-ingress changes before syncing any policy. Buyers compatibility remains until consumer migration/U17; U10 above now
+ingress changes before syncing any policy. U10 above now
 constrains the existing service role/list endpoints when policies are enabled.
 This pins the merged Core receiver prerequisite; no route, deployed config,
 credential, Redis, database schema or production behavior is activated.
@@ -139,12 +138,9 @@ automatic MCP onboarding; it changes no route, feature flag or deployment.
 - See `internal/store/postgres/audit.go`, guarded `audit_integration_test.go`,
   `cmd/csar-authz/main.go` and README. Production activation is still pending.
 
-## Buyers delegated dispatch check (source only)
+## Background authorization decisions
 
-`POST /svc/buyers/dispatch-authority` is restricted to gateway subject
-`svc:aurumskynet-buyers` on the existing router/mTLS service surface. Canonical
-seller and user UUIDs select only `campaign_module / buyers.write` in the
-`wildberries:<seller>` tenant. The caller cannot choose permissions. Each call
-uses the current engine decision, has no application decision cache, and never
-returns role lists or changes assignments. Buyers calls through the proposed
-CSAR `/svc/authz/buyers/dispatch-authority` route. Deployment is separate.
+The generic service decision handler is the sole dispatch check. Configured
+profiles constrain service identity, audience, namespace, action, resource
+count and identifier format. Evaluate access using current assignment state.
+Consumer-specific role, isolation and revocation tests live with the policy.
