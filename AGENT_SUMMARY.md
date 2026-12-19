@@ -1,3 +1,7 @@
+## Optional decision input restrictions
+
+Decision handlers enforce the configured single-resource and canonical nonzero UUID bounds before invoking the engine. Existing profiles preserve their prior behavior.
+
 ## Bounded decision-request policy reads
 
 The service decision receiver creates one request-scoped evaluator for its existing

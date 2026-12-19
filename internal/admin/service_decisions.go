@@ -101,6 +101,10 @@ func (d *serviceDecisionHandler) check(w http.ResponseWriter, r *http.Request) {
 		decisionError(w, 403, "decision capability denied")
 		return
 	}
+	if !profile.AllowsDecisionInput(in.Subject, in.Resources) {
+		decisionError(w, 400, "invalid decision input")
+		return
+	}
 	// Validate the entire candidate set before consulting the engine. No caller
 	// supplies a policy, scope prefix, arbitrary permission or mixed subject.
 	for _, ref := range in.Resources {
