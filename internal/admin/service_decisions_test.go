@@ -244,3 +244,27 @@ func TestServiceDecisionCancellationReleasesNothing(t *testing.T) {
 		t.Fatal("cancelled operation released authority", w.Code, w.Body.String())
 	}
 }
+
+func TestConstrainedBackgroundDecision(t *testing.T) {
+	e := setup(t)
+	cfg, err := config.LoadFromBytes([]byte(strings.Replace(decisionConfig, "action: read", "action: read\n      single_resource: true\n      require_uuids: true", 1)))
+	must(t, err)
+	mux := http.NewServeMux()
+	must(t, e.handler.RegisterServiceDecisions(mux, cfg))
+	const subject = "a1234567-0000-4000-8000-000000000001"
+	const resource = "b1234567-0000-4000-8000-000000000002"
+	body := strings.NewReplacer("owner", subject, "north-branch", resource).Replace(decisionBody("background"))
+	id := decisionIdentity("svc:worker")
+	id.Origin = nil
+	must(t, e.store.CreateRole(t.Context(), &store.Role{Name: "operator"}))
+	must(t, e.store.AddPermission(t.Context(), &store.Permission{Role: "operator", Resource: "report", Action: "read"}))
+	must(t, e.engine.AssignRole(t.Context(), subject, "operator", "tenant", "workspace:"+resource))
+	if w := decisionCall(mux, id, body, nil); w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(`"allowed":true`)) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	for _, bad := range []string{strings.Replace(body, subject, "actor", 1), strings.Replace(body, resource, "account", 1), strings.Replace(body, `}]}`, `},{"namespace":"project","id":"`+resource+`"}]}`, 1)} {
+		if w := decisionCall(mux, id, bad, nil); w.Code != 400 {
+			t.Fatal(w.Code, "accepted malformed input")
+		}
+	}
+}
